@@ -54,7 +54,17 @@ export function getThumbnailImageSelectors() {
 
 export function getThumbnailLink(thumbnail: HTMLElement): HTMLElement | null {
     if (!onMobile()) {
-        return thumbnail.querySelector(getThumbnailSelectors(" a"));
+        let link = thumbnail.querySelector(getThumbnailSelectors(" a")) as HTMLElement | null;
+        if (!link) {
+            // 2026 Nov homepage, related, and channel pages
+            const thumbnailBaseParent = thumbnail.querySelector(getThumbnailSelectors())?.parentElement;
+            if (thumbnailBaseParent && thumbnailBaseParent.nodeName.toLowerCase() === "a") {
+                link = thumbnailBaseParent;
+            }
+        }
+
+        console.log(link?.getAttribute("href"), thumbnail)
+        return link;
     } else {
         return thumbnail.querySelector([
             "a.media-item-thumbnail-container",
