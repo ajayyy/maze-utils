@@ -29,6 +29,8 @@ export class ProtoConfig<T extends SyncStorage, U extends LocalStorage> {
     localDefaults: U;
     cachedSyncConfig: T | null = null;
     cachedLocalStorage: U | null = null;
+    // Values set by browser policy, which take precedence over synced settings and are never written back
+    managedConfig: Partial<T> = {};
     config: T | null = null;
     local: U | null = null;
     inDeArrow = false;
@@ -50,6 +52,7 @@ export class ProtoConfig<T extends SyncStorage, U extends LocalStorage> {
     configProxy(): StorageObjects<T, U> {
         chrome.storage.sync.onChanged.addListener((changes: {[key: string]: chrome.storage.StorageChange}) => {
             for (const key in changes) {
+                if (this.isManaged(key)) continue;
                 this.cachedSyncConfig![key] = changes[key].newValue;
             }
 
@@ -78,6 +81,7 @@ export class ProtoConfig<T extends SyncStorage, U extends LocalStorage> {
         const self = this;
         const syncHandler: ProxyHandler<SyncStorage> = {
             set<K extends keyof SyncStorage>(obj: SyncStorage, prop: K, value: SyncStorage[K]) {
+                if (self.isManaged(prop)) return true;
                 self.cachedSyncConfig![prop] = value;
 
                 if (Date.now() - lastSet < 100) {
@@ -156,6 +160,7 @@ export class ProtoConfig<T extends SyncStorage, U extends LocalStorage> {
     }
     
     forceSyncUpdate(prop: string): void {
+        if (this.isManaged(prop)) return;
         const value = this.cachedSyncConfig![prop];
         void chrome.storage.sync.set({
             [prop]: value
@@ -202,13 +207,31 @@ export class ProtoConfig<T extends SyncStorage, U extends LocalStorage> {
             } else {
                 resolve();
             }
+        }), new Promise<void>((resolve) => {
+            try {
+                chrome.storage.managed.get(null, (items) => {
+                    // Firefox reports an error when there is no managed storage manifest
+                    if (!chrome.runtime.lastError && items) {
+                        this.managedConfig = items as Partial<T>;
+                    }
+                    resolve();
+                });
+            } catch (e) {
+                // Managed storage is not available in this browser
+                resolve();
+            }
         })]);
+    }
+
+    isManaged(key: string): boolean {
+        return Object.prototype.hasOwnProperty.call(this.managedConfig, key);
     }
     
     async setupConfig(migrateOldSyncFormats: (config: T, local?: U) => void): Promise<StorageObjects<T, U>> {
         if (typeof(chrome) === "undefined") return null as unknown as StorageObjects<T, U>;
     
         await this.fetchConfig();
+        Object.assign(this.cachedSyncConfig!, this.managedConfig);
         this.addDefaults();
         const result = this.configProxy();
         migrateOldSyncFormats(result.sync, result.local);
