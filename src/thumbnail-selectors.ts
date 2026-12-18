@@ -63,7 +63,6 @@ export function getThumbnailLink(thumbnail: HTMLElement): HTMLElement | null {
             }
         }
 
-        console.log(link?.getAttribute("href"), thumbnail)
         return link;
     } else {
         return thumbnail.querySelector([
