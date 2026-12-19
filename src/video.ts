@@ -803,10 +803,6 @@ export function isOnInvidious(): boolean | null {
     return onInvidious;
 }
 
-export function isOnMobileYouTube(): boolean {
-    return onMobileYouTube;
-}
-
 export function isOnYouTubeMusic(): boolean {
     return onYouTubeMusic;
 }
