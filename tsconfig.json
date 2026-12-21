@@ -8,8 +8,9 @@
         "noFallthroughCasesInSwitch": true,
         "sourceMap": true,
         "outDir": "./lib",
+        "types": ["node", "chrome"],
         "noEmitOnError": false,
-        "typeRoots": [ "./node_modules/@types" ],
+        "typeRoots": [ "./node_modules/@types", "../node_modules/@types" ],
         "paths": {
             "react": [ "./node_modules/@types/react" ]
         },
