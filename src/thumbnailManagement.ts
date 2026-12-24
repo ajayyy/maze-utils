@@ -6,7 +6,7 @@ import { isOnInvidious } from "./video";
 
 export type ThumbnailListener = (newThumbnails: HTMLElement[]) => void;
 
-const handledThumbnails = new Map<HTMLElement, MutationObserver[]>();
+const handledThumbnails = new Map<HTMLElement, Array<MutationObserver | null>>();
 let lastGarbageCollection = 0;
 let thumbnailListener: ThumbnailListener | null = null;
 let selector = "";
@@ -63,7 +63,7 @@ export function setThumbnailListener(listener: ThumbnailListener, onInitialLoad:
 
     addCleanupListener(() => {
         for (const handledThumbnail of handledThumbnails) {
-            handledThumbnail[1].forEach((m) => m.disconnect());
+            handledThumbnail[1].forEach((m) => m?.disconnect());
         }
 
         handledThumbnails.clear();
@@ -124,8 +124,9 @@ export function newThumbnails() {
             if (content) observer2.observe(content, { childList: true });
 
             // For related pages getting reset on resize and when live chat is closed
+            let observer3: MutationObserver | null = null;
             if (thumbnail.tagName === "YT-LOCKUP-VIEW-MODEL") {
-                const observer3 = new MutationObserver((mutations) => {
+                observer3 = new MutationObserver((mutations) => {
                     for (const mutation of mutations) {
                         if (mutation.type === "childList" 
                                 && (mutation.addedNodes.length > 0)) {
@@ -138,7 +139,7 @@ export function newThumbnails() {
                 observer3.observe(thumbnail, { childList: true });
             }
             
-            handledThumbnails.set(thumbnail, [observer, observer2]);
+            handledThumbnails.set(thumbnail, [observer, observer2, observer3]);
         }
     }
 
@@ -150,7 +151,7 @@ export function newThumbnails() {
         for (const thumbnail of notNewThumbnails) {
             if (document.body && !document.body.contains(thumbnail)) {
                 const observers = handledThumbnails.get(thumbnail);
-                observers?.forEach((m) => m.disconnect());
+                observers?.forEach((m) => m?.disconnect());
                 handledThumbnails.delete(thumbnail);
             }
         }
@@ -161,7 +162,7 @@ export function newThumbnails() {
 
 export function removeHandledThumbnail(thumbnail: HTMLElement) {
     const observers = handledThumbnails.get(thumbnail);
-    observers?.forEach((m) => m.disconnect());
+    observers?.forEach((m) => m?.disconnect());
     handledThumbnails.delete(thumbnail);
 }
 
