@@ -71,7 +71,7 @@ export function setThumbnailListener(listener: ThumbnailListener, onInitialLoad:
 }
 
 let lastThumbnailCheck = 0;
-let thumbnailCheckTimeout: NodeJS.Timer | null = null;
+let thumbnailCheckTimeout: NodeJS.Timeout | null = null;
 
 export function newThumbnails() {
     if (performance.now() - lastThumbnailCheck < 50 || thumbnailCheckTimeout) {
@@ -171,7 +171,7 @@ export function updateAll(): void {
 }
 
 const mobileCheckTimes = [100, 200, 300, 400, 500, 750, 1000, 1500, 2500, 5000, 10000];
-let mobileTimeout: NodeJS.Timer | null = null;
+let mobileTimeout: NodeJS.Timeout | null = null;
 
 /**
  * Will check multiple times up to 5 seconds in the future

@@ -140,7 +140,7 @@ interface FetcherStatusElection {
 interface FetcherStatusLeader {
     stage: "leader";
     channel: BroadcastChannel;
-    keepaliveInterval: NodeJS.Timer;
+    keepaliveInterval: NodeJS.Timeout;
 }
 
 // a different instance was picked as the leader - this instance will redirect fetches to the leader
@@ -148,7 +148,7 @@ interface FetcherStatusPassive {
     stage: "passive";
     channel: BroadcastChannel;
     keepaliveReceived: boolean;
-    keepaliveCheckInterval: NodeJS.Timer;
+    keepaliveCheckInterval: NodeJS.Timeout;
 }
 
 type FetcherCache<Key extends string, Value> = DataCache<Key, { data: PeekPromise<Value | null> | null }>;

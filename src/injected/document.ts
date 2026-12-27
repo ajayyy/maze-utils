@@ -246,7 +246,7 @@ const savedSetup = {
     browserFetch: null as ((input: RequestInfo | URL, init?: RequestInit | undefined) => Promise<Response>) | null,
     browserPush: null as ((...items: any[]) => number) | null,
     customElementDefine: null as ((name: string, constructor: CustomElementConstructor, options?: ElementDefinitionOptions | undefined) => void) | null,
-    waitingInterval: null as NodeJS.Timer | null
+    waitingInterval: null as NodeJS.Timeout | null
 };
 
 let hasSetupCustomElementListener = false;
