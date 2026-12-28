@@ -6,6 +6,7 @@ import { YT_DOMAINS } from "./const";
 import { addCleanupListener, setupCleanupListener } from "./cleanup";
 import { injectScript } from "./scriptInjector";
 import { getChannelNameFromVideo, getUcidFromVideo, setupMetadataOnRecieve } from "./metadataFetcher";
+import { onMobile } from "./pageInfo";
 
 export enum PageType {
     Unknown = "unknown",
@@ -391,37 +392,39 @@ export function parseYouTubeVideoIDFromURL(url: string): ParsedVideoURL {
 }
 
 //checks if this channel is whitelisted, should be done only after the channelID has been loaded
-export async function whitelistCheck(videoID: VideoID) {
-    if (channelIDInfo.status !== ChannelIDStatus.Found) {
+export async function whitelistCheck(videoID: VideoID | null) {
+    if (channelIDInfo.status !== ChannelIDStatus.Found && videoID !== null) {
         try {
             waitingForChannelID = true;
 
-            const fetchPromises = {
-                id: getUcidFromVideo(videoID),
-                author: getChannelNameFromVideo(videoID),
-            }
-            const channelIDPromises = [
-                waitFor(() => channelIDInfo.status === ChannelIDStatus.Found, 6000, 20),
-                Promise.all(Object.values(fetchPromises)),
-            ];
-    
-            await Promise.race(channelIDPromises);
-    
-            // @ts-expect-error race condition or smth idk, theres an await above
-            if (channelIDInfo.status !== ChannelIDStatus.Found) {
-                const fetchedInfo = {
-                    id: fetchPromises.id.peek(),
-                    author: fetchPromises.author.peek(),
-                }
-                if (fetchedInfo.id !== null && fetchedInfo.author !== null) {
-                    channelIDInfo = {
-                        status: ChannelIDStatus.Found,
-                        ...fetchedInfo
+            await waitFor(() => channelIDInfo.status === ChannelIDStatus.Found, onMobile() ? 0 : 6000, 20)
+            .catch(async () => {
+                // Fallback to fetching
+                const fetchPromises = {
+                    id: getUcidFromVideo(videoID),
+                    author: getChannelNameFromVideo(videoID),
+                };
+
+                await Promise.all(Object.values(fetchPromises));
+
+                if (channelIDInfo.status !== ChannelIDStatus.Found) {
+                    const fetchedInfo = {
+                        id: fetchPromises.id.peek(),
+                        author: fetchPromises.author.peek(),
+                    }
+
+                    if (fetchedInfo.id !== null && fetchedInfo.author !== null) {
+                        channelIDInfo = {
+                            status: ChannelIDStatus.Found,
+                            ...fetchedInfo
+                        }
+                    } else {
+                        throw new Error("Failed to find id from normal methods");
                     }
                 }
-            }
-    
-            // If found, continue on, it was set by the listener
+            });
+
+            // If it didn't throw again, continue on, it was set by the listener
         } catch (e) {
             const videoButtonHref = (document.querySelector("#social-links yt-button-shape a"))?.getAttribute("href")
             let channelIDFallback: string | null | undefined = null;
@@ -430,16 +433,16 @@ export async function whitelistCheck(videoID: VideoID) {
             }
     
             // Try fallback
-            channelIDFallback ??= (document.querySelector("a.ytd-video-owner-renderer") // YouTube
-                ?? document.querySelector("a.ytp-title-channel-logo") // YouTube Embed
+            channelIDFallback ??= (document.querySelector(`.ytd-video-description-infocards-section-renderer a[aria-label="Videos"]`) // YouTube
+                ?? document.querySelector("a.ytmVideoInfoChannelTitle") // YouTube Embed
                 ?? document.querySelector(".channel-profile #channel-name")?.parentElement?.parentElement // Invidious
                 ?? document.querySelector("a.slim-owner-icon-and-title")) // Mobile YouTube
                     ?.getAttribute("href")?.match(/\/(?:(?:channel|c|user|)\/|@)(UC[a-zA-Z0-9_-]{22}|[a-zA-Z0-9_-]+)/)?.[1];
             
-            const authorFallback = (document.querySelector("ytd-channel-name a.yt-formatted-string") as HTMLElement)?.innerText
+            const authorFallback = (document.querySelector(".ytd-channel-name a.yt-formatted-string") as HTMLElement //YouTube
+                || document.querySelector("a.ytmVideoInfoChannelTitle span") as HTMLElement // YouTube Embed
+                    )?.innerText
 
-            if (channelIDInfo.status === ChannelIDStatus.Found) return;
-    
             if (channelIDFallback) {
                 channelIDInfo = {
                     status: ChannelIDStatus.Found,
